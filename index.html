@@ -82,7 +82,7 @@ main{margin-left:220px;width:calc(100% - 220px);padding-bottom:25px}.topbar{heig
 <div class="card" style="margin-top:14px"><div class="head"><h3>Catatan Penggunaan</h3><span>Basis keputusan</span></div><div class="notice">Materi referensi menyebutkan bahwa herbisida disesuaikan dengan golongan gulma. AMIRA akan menggunakan library ini sebagai referensi identifikasi; dosis dan prescription tetap mengikuti norma yang tersimpan di AMIRA.</div></div></section>
 <section id="page-master" class="page"><div class="eyebrow">REFERENCE</div><div class="title">Master Data</div><div class="meta">M_JOB, M_MATERIAL, M_FIELD dari Master Rawat aktif.</div><div class="detailKpis"><div class="detailKpi"><small>JOBCODE</small><b id="mJobs">0</b></div><div class="detailKpi"><small>Material</small><b id="mMats">0</b></div><div class="detailKpi"><small>Field/Block</small><b id="mFields">0</b></div><div class="detailKpi"><small>Sections</small><b id="mSections">0</b></div></div><div class="card"><div class="scroll"><table><thead><tr><th>Job Code</th><th>Description</th><th>UOM</th><th>CGP</th><th>Workstream</th></tr></thead><tbody id="jobMaster"></tbody></table></div></div></section>
 <section id="page-settings" class="page"><div class="eyebrow">SYSTEM</div><div class="title">Settings</div><div class="card" style="margin-top:14px"><div class="notice"><b>Dataset rule:</b> maksimal 4 file Rawat, minimal 1 file sudah dapat di-CLOSE & LOCK, tanggal dalam satu dataset harus sama, dan dataset menjadi historical setelah LOCKED.</div><div class="notice"><b>Historical key:</b> 1 tanggal + 1 afdeling = 1 dataset. Dataset aktif tidak menimpa afdeling lain pada tanggal yang sama.</div><div class="notice"><b>Field Traceability:</b> sementara nonaktif sebagai peta visual. Google Maps / Google Earth akan menjadi engine berikutnya.</div></div></section>
-<footer class="footer">AMIRA v46.1 · Engine 05 Actual → Engine 06 Base → Engine 07 Balance · 5 Afdeling · CWM Fix · Fertilizer Item · Static GitHub Pages application</footer>
+<footer class="footer">AMIRA v47.10.0 · Monthly Cost & HK Period Alignment · Multi-Year Base Racun · 5 Afdeling · CWM Fix · Fertilizer Item · Static GitHub Pages application</footer>
 </div></main></div>
 <input id="masterInput" type="file" accept=".csv,text/csv" hidden><input id="rawatInput" type="file" accept=".csv,text/csv" multiple hidden>
 <script>
@@ -538,7 +538,15 @@ async function renderMultiAfdeling(){
  if($('multiDailyInfo'))$('multiDailyInfo').textContent=`Laporan daily: ${dailyDate||'—'} · ${daily.length} blok · semua afdeling yang tersedia pada tanggal tersebut`; if($('multiDailyTable'))$('multiDailyTable').innerHTML=daily.sort((a,b)=>a.afdeling.localeCompare(b.afdeling)||a.block.localeCompare(b.block,undefined,{numeric:true})).map(r=>`<tr><td>${esc(r.site)}</td><td>${esc(r.afdeling)}</td><td><b>${esc(r.block)}</b></td><td>${fmt(r.cwc)}</td><td>${fmt(r.path)}</td><td>${fmt(r.tph)}</td><td>${fmt(r.cpt)}</td><td>${fmt(r.cwm)}</td><td>${fmt(r.wdc)}</td><td>${fmt(r.wdm)}</td><td>${fmt(r.pruning)}</td><td>${fmt(r.pupuk)}</td><td>${fmt(r.other)}</td><td>${fmt(r.total)}</td></tr>`).join('')||'<tr><td colspan=14 class="empty">Tidak ada pekerjaan pada tanggal tersebut.</td></tr>';
  const dbA=$('dashboardAfdelingFilter'),dbS=$('dashboardSiteFilter'),dbB=$('dashboardHaBasis');if(dbA&&dbS){const dba=dbA.value||'',dbsV=dbS.value||'';let drows=rows;if(dba)drows=drows.filter(r=>r.afdeling===dba);if(dbsV)drows=drows.filter(r=>r.site===dbsV);const dHa=drows.reduce((s,r)=>s+(hestiHa(r.block,dbB?.value||'HESTI')||0),0),dTotal=drows.reduce((s,r)=>s+r.total,0);if($('dashboardMultiSummary'))$('dashboardMultiSummary').innerHTML=`<b>${drows.length}</b> blok · <b>${fmt(dHa)} Ha</b> baseline · <b>${fmt(dTotal)} Ha</b> akumulasi pekerjaan periode buku · coverage <b>${dHa?fmt(100*dTotal/dHa):'0'}%</b>`}}
 
-function monthlyPeriodBounds(key){const m=String(key||'').match(/^(\d{4})-(\d{2})$/);if(!m)return null;const y=Number(m[1]),mo=Number(m[2]);const iso=d=>d.toISOString().slice(0,10);if(String(key)==='2026-09'){const start=new Date(Date.UTC(2026,7,18)),end=new Date(Date.UTC(2026,8,20));return{key,start:iso(start),end:iso(end),label:'18 Agustus 2026 – 20 September 2026 (Periode Khusus Agustus)'};}const start=new Date(Date.UTC(mo===1?y-1:y,mo===1?11:mo-2,21));const end=new Date(Date.UTC(y,mo-1,20));return{key,start:iso(start),end:iso(end),label:`21 ${start.toLocaleDateString('id-ID',{month:'long',year:'numeric',timeZone:'UTC'})} – 20 ${end.toLocaleDateString('id-ID',{month:'long',year:'numeric',timeZone:'UTC'})}`};}
+function monthlyPeriodBounds(key){
+ const m=String(key||'').match(/^(\d{4})-(\d{2})$/);if(!m)return null;
+ const y=Number(m[1]),mo=Number(m[2]),iso=d=>d.toISOString().slice(0,10);
+ if(String(key)==='2026-09'){const start=new Date(Date.UTC(2026,7,18)),end=new Date(Date.UTC(2026,8,20));return{key,start:iso(start),end:iso(end),label:'18 Agustus 2026 – 20 September 2026 (Periode Khusus Agustus)'};}
+ if(String(key)==='2026-12')return{key,start:'2026-11-21',end:'2026-12-15',label:'21 November 2026 – 15 Desember 2026'};
+ if(String(key)==='2027-01')return{key,start:'2026-12-16',end:'2027-01-20',label:'16 Desember 2026 – 20 Januari 2027'};
+ const start=new Date(Date.UTC(mo===1?y-1:y,mo===1?11:mo-2,21)),end=new Date(Date.UTC(y,mo-1,20));
+ return{key,start:iso(start),end:iso(end),label:`21 ${start.toLocaleDateString('id-ID',{month:'long',year:'numeric',timeZone:'UTC'})} – 20 ${end.toLocaleDateString('id-ID',{month:'long',year:'numeric',timeZone:'UTC'})}`};
+}
 function amiraCalendarHolidays(year){
   // Master calendar: add/change company-specific holidays here. Sundays are always excluded.
   // The application intentionally keeps holidays editable rather than assuming every national
@@ -575,7 +583,15 @@ function amiraCalendarBookStatus(bounds,todayISO){
 }
 function amiraCalendarDaysForBounds(bounds){return bounds?amiraCalendarHK(bounds.start,bounds.end):0;}
 
-function monthlyPeriodKey(date){const d=String(date||'').slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return'';const y=Number(d.slice(0,4)),m=Number(d.slice(5,7)),day=Number(d.slice(8,10));if(d>='2026-08-18'&&d<='2026-09-20')return '2026-09';if(day<21)return `${y}-${String(m).padStart(2,'0')}`;const ny=m===12?y+1:y,nm=m===12?1:m+1;return `${ny}-${String(nm).padStart(2,'0')}`;}
+function monthlyPeriodKey(date){
+ const d=String(date||'').slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return'';
+ if(d>='2026-08-18'&&d<='2026-09-20')return '2026-09';
+ if(d>='2026-11-21'&&d<='2026-12-15')return '2026-12';
+ if(d>='2026-12-16'&&d<='2027-01-20')return '2027-01';
+ const y=Number(d.slice(0,4)),m=Number(d.slice(5,7)),day=Number(d.slice(8,10));
+ if(day<21)return `${y}-${String(m).padStart(2,'0')}`;
+ const ny=m===12?y+1:y,nm=m===12?1:m+1;return `${ny}-${String(nm).padStart(2,'0')}`;
+}
 function monthlyActivePeriodKey(todayISO){return monthlyPeriodKey(todayISO)||'2026-09';}
 function monthlyPeriodOptions(){
  const out=[]; let y=2026,m=9;
@@ -592,10 +608,13 @@ function monthlyBlockShareForWorkerDay(sic,date,worker){
  const total=Object.values(p).reduce((a,v)=>a+v,0);return {p,total};
 }
 async function monthlyHistoricalRows(bounds){
- const snaps=await allSnaps(),out=[];
+ const snaps=await allSnaps(),out=[],seenSicRows=new Set(),seenMaterialRows=new Set();
+ const today=new Date().toISOString().slice(0,10),latestLocked=snaps.filter(x=>x.status==='LOCKED').map(x=>String(x.date||'').slice(0,10)).filter(d=>d>=START&&d<=today).sort().pop()||'';
  for(const snap of snaps){
-  const date=String(snap.date||'').slice(0,10);
-  if(!date||date<bounds.start||date>bounds.end||snap.status!=='LOCKED')continue;
+  const snapDate=String(snap.date||'').slice(0,10);
+  // Match the historical engine: read all locked snapshots up to the latest lock,
+  // then classify each transaction by its own TANGGAL/DATE (not by snapshot date).
+  if(!snapDate||snapDate<START||snapDate>latestLocked||snap.status!=='LOCKED')continue;
   const masterRaw=await rawText(snap.masterRaw||'');
   let localJobs=new Map(),localMats=new Map();
   try{const pm=parseMaster(masterRaw);localJobs=new Map((pm.sections.M_JOB||[]).map(r=>[clean(r.JOBCODE),r]));localMats=new Map((pm.sections.M_MATERIAL||[]).map(r=>[clean(r.MATERIALCODE),r]));}catch(e){}
@@ -603,24 +622,38 @@ async function monthlyHistoricalRows(bounds){
   for(const f of snap.files||[]){try{const raw=await rawText(f.raw);files.push(parseAmanda(raw));}catch(e){}}
   const sic=dedupRows(files.flatMap(p=>p.sections?.T_SIC||[]));
   const mats=dedupRows(files.flatMap(p=>p.sections?.T_MATERIAL||[]));
+  const afd=afdelingLabel(snap.afdeling||snapAfdeling(snap)||'');
+  const sicPeriodRows=sic.filter(r=>{
+   const d=normDate(r.TANGGAL||r.DATE)||snapDate,b=clean(r.BLOKCODE),c=clean(r.JOBCODE),w=clean(r.EMPNO||r.EMPCODE||r.NAMA||r.NIK||r.EMPLOYEE),md=clean(r.MANDORCODE),ha=num(r.P4);
+   if(d<bounds.start||d>bounds.end||!b||!c||ha<=0)return false;
+   const sig=[d,afd,b,c,w,md,ha].join('|');if(seenSicRows.has(sig))return false;seenSicRows.add(sig);return true;
+  });
+  const matsPeriodRows=mats.filter(r=>{
+   const d=normDate(r.TANGGAL||r.DATE)||snapDate;
+   if(d<bounds.start||d>bounds.end)return false;
+   const sig=[d,afd,clean(r.JOBCODE),clean(r.MANDORCODE),...Array.from({length:6},(_,i)=>[clean(r['MAT'+(i+1)]||r['MATERIALCODE'+(i+1)]),num(r['QTYMAT'+(i+1)]||r['QTY'+(i+1)])].join(':'))].join('|');
+   if(seenMaterialRows.has(sig))return false;seenMaterialRows.add(sig);return true;
+  });
   const blockMap={};
   const ensureBlock=b=>{blockMap[b]??={afdeling:afdelingLabel(afdelingOfBlock(b)),block:b,ha:0,hk:0,costHK:0,racunL:0,racunGr:0,cost:0,days:new Set()};return blockMap[b]};
-  // Unique worker × date = 1 HK. Allocate that worker's HK to blocks by his/her P4 share for the day.
+  // Unique worker × actual transaction date = 1 HK, allocated by that day's P4 share.
   const workerDay=new Map();
-  sic.forEach(r=>{const b=clean(r.BLOKCODE),w=clean(r.EMPNO||r.EMPCODE||r.NAMA||r.NIK||r.EMPLOYEE);const p4=num(r.P4);if(!b||!w)return;const wk=monthlyWorkerKey(r,date);if(!wk)return;if(!workerDay.has(wk))workerDay.set(wk,[]);workerDay.get(wk).push(r)});
+  sicPeriodRows.forEach(r=>{
+   const b=clean(r.BLOKCODE),w=clean(r.EMPNO||r.EMPCODE||r.NAMA||r.NIK||r.EMPLOYEE),d=normDate(r.TANGGAL||r.DATE)||snapDate;
+   if(!b||!w)return;const wk=monthlyWorkerKey(r,d);if(!wk)return;
+   if(!workerDay.has(wk))workerDay.set(wk,[]);workerDay.get(wk).push(r);
+  });
   for(const [wk,rows] of workerDay){
-   const worker=wk.split('|').slice(1).join('|');
    const shares={};rows.forEach(r=>{const b=clean(r.BLOKCODE),v=num(r.P4);if(b&&v>0)shares[b]=(shares[b]||0)+v});
    const totalP4=Object.values(shares).reduce((a,v)=>a+v,0);if(!totalP4)continue;
-   const hkValue=1;
-   Object.entries(shares).forEach(([b,v])=>{const x=ensureBlock(b);x.hk+=hkValue*(v/totalP4);x.costHK+=hkValue*(v/totalP4);x.days.add(date);});
+   const d=wk.split('|')[0];
+   Object.entries(shares).forEach(([b,v])=>{const x=ensureBlock(b);x.hk+=v/totalP4;x.costHK+=v/totalP4;x.days.add(d);});
   }
-  // Ha and work classification come directly from P4; duplicate rows were removed above.
-  sic.forEach(r=>{const b=clean(r.BLOKCODE),p4=num(r.P4),c=clean(r.JOBCODE);if(!b||p4<=0)return;const x=ensureBlock(b);x.ha+=p4;});
-  // Material is allocated to blocks using same-date worker/job/mandor P4 shares.
-  const sicKey={};sic.forEach(r=>{const k=[clean(r.JOBCODE),clean(r.MANDORCODE),normDate(r.TANGGAL||r.DATE)||date].join('|');(sicKey[k]??=[]).push(r)});
-  mats.forEach(r=>{
-   const c=clean(r.JOBCODE),mandor=clean(r.MANDORCODE),rk=[c,mandor,normDate(r.TANGGAL||r.DATE)||date].join('|');
+  // Area and material allocation are also filtered and matched by actual transaction date.
+  sicPeriodRows.forEach(r=>{const b=clean(r.BLOKCODE),p4=num(r.P4);if(!b||p4<=0)return;const x=ensureBlock(b);x.ha+=p4;});
+  const sicKey={};sicPeriodRows.forEach(r=>{const d=normDate(r.TANGGAL||r.DATE)||snapDate,k=[clean(r.JOBCODE),clean(r.MANDORCODE),d].join('|');(sicKey[k]??=[]).push(r)});
+  matsPeriodRows.forEach(r=>{
+   const c=clean(r.JOBCODE),mandor=clean(r.MANDORCODE),d=normDate(r.TANGGAL||r.DATE)||snapDate,rk=[c,mandor,d].join('|');
    const sicRows=sicKey[rk]||[];const p4={};sicRows.forEach(x=>{const b=clean(x.BLOKCODE),v=num(x.P4);if(b&&v>0)p4[b]=(p4[b]||0)+v});
    const blocks=Object.keys(p4),tot=blocks.reduce((a,b)=>a+p4[b],0);if(!blocks.length||!tot)return;
    for(let i=1;i<=6;i++){
@@ -629,7 +662,7 @@ async function monthlyHistoricalRows(bounds){
     blocks.forEach(b=>{const share=p4[b]/tot,q=qty*share,x=ensureBlock(b);const bp=monthlyBasePrice(b,name,uom);const cc=bp?(gram?(q/1000)*bp.price:q*bp.price):0;if(gram){x.racunGr+=q;x.costGr=(x.costGr||0)+cc;}else{x.racunL+=q;x.costL=(x.costL||0)+cc;}x.cost+=cc;});
    }
   });
-  Object.values(blockMap).forEach(x=>out.push({date,...x}));
+  Object.values(blockMap).forEach(x=>out.push(x));
  }
  return out;
 }
@@ -1224,8 +1257,10 @@ const f=n=>typeof fmt==='function'?fmt(Number(n)||0):(Number(n)||0).toLocaleStri
 const add=(o,k,v)=>o[k]=(o[k]||0)+(Number(v)||0);
 function periodKeyForDate(date){
  const d=String(date||'').slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return'';
- const y=+d.slice(0,4),m=+d.slice(5,7),day=+d.slice(8,10);
  if(d>='2026-08-18'&&d<='2026-09-20')return'2026-09';
+ if(d>='2026-11-21'&&d<='2026-12-15')return'2026-12';
+ if(d>='2026-12-16'&&d<='2027-01-20')return'2027-01';
+ const y=+d.slice(0,4),m=+d.slice(5,7),day=+d.slice(8,10);
  if(day<21)return `${y}-${String(m).padStart(2,'0')}`;
  const ny=m===12?y+1:y,nm=m===12?1:m+1;return `${ny}-${String(nm).padStart(2,'0')}`;
 }
