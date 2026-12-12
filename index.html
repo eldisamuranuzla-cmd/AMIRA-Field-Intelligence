@@ -627,15 +627,16 @@ function monthlyNormDate(value,fallback=''){
  if(/^\d{4}-\d{2}-\d{2}/.test(raw))return raw.slice(0,10);
  return String(fallback||'').slice(0,10);
 }
+const MONTHLY_HISTORY_START='2026-08-18';
 async function monthlyHistoricalRows(bounds){
  const snaps=await allSnaps(),out=[],seenSicRows=new Set(),seenMaterialRows=new Set();
  const diag={snapshots:snaps.length,lockedSnapshots:0,filesParsed:0,fileParseErrors:0,sicRowsInPeriod:0,materialRowsInPeriod:0,matchedMaterialRows:0,unmatchedMaterialRows:0,materialItems:0,pricedItems:0,unpricedItems:0,blocks:0};
- const today=new Date().toISOString().slice(0,10),latestLocked=snaps.filter(x=>x.status==='LOCKED').map(x=>String(x.date||'').slice(0,10)).filter(d=>d>=START&&d<=today).sort().pop()||'';
+ const today=new Date().toISOString().slice(0,10),latestLocked=snaps.filter(x=>x.status==='LOCKED').map(x=>String(x.date||'').slice(0,10)).filter(d=>d>=MONTHLY_HISTORY_START&&d<=today).sort().pop()||'';
  for(const snap of snaps){
   const snapDate=String(snap.date||'').slice(0,10);
   // Match the historical engine: read all locked snapshots up to the latest lock,
   // then classify each transaction by its own TANGGAL/DATE (not by snapshot date).
-  if(!snapDate||snapDate<START||snapDate>latestLocked||snap.status!=='LOCKED')continue;
+  if(!snapDate||snapDate<MONTHLY_HISTORY_START||snapDate>latestLocked||snap.status!=='LOCKED')continue;
   diag.lockedSnapshots++;
   const masterRaw=await rawText(snap.masterRaw||'');
   let localJobs=new Map(),localMats=new Map();
