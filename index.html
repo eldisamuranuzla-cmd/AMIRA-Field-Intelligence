@@ -607,6 +607,22 @@ function monthlyBlockShareForWorkerDay(sic,date,worker){
  const p={};rows.forEach(r=>{const b=clean(r.BLOKCODE);if(b)p[b]=(p[b]||0)+num(r.P4)});
  const total=Object.values(p).reduce((a,v)=>a+v,0);return {p,total};
 }
+function monthlyNormDate(value,fallback=''){
+ const raw=String(value??'').trim();
+ if(!raw)return String(fallback||'').slice(0,10);
+ let m;
+ if((m=raw.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ T].*)?$/))){
+  const y=+m[1],mo=+m[2],d=+m[3];
+  if(y>=1900&&mo>=1&&mo<=12&&d>=1&&d<=31)return `${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+ }
+ if((m=raw.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})(?:[ T].*)?$/))){
+  const d=+m[1],mo=+m[2],y=+m[3];
+  if(y>=1900&&mo>=1&&mo<=12&&d>=1&&d<=31)return `${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+ }
+ if(/^\d{8}$/.test(raw))return raw.slice(0,4)+'-'+raw.slice(4,6)+'-'+raw.slice(6,8);
+ if(/^\d{4}-\d{2}-\d{2}/.test(raw))return raw.slice(0,10);
+ return String(fallback||'').slice(0,10);
+}
 async function monthlyHistoricalRows(bounds){
  const snaps=await allSnaps(),out=[],seenSicRows=new Set(),seenMaterialRows=new Set();
  const today=new Date().toISOString().slice(0,10),latestLocked=snaps.filter(x=>x.status==='LOCKED').map(x=>String(x.date||'').slice(0,10)).filter(d=>d>=START&&d<=today).sort().pop()||'';
@@ -624,12 +640,12 @@ async function monthlyHistoricalRows(bounds){
   const mats=dedupRows(files.flatMap(p=>p.sections?.T_MATERIAL||[]));
   const afd=afdelingLabel(snap.afdeling||snapAfdeling(snap)||'');
   const sicPeriodRows=sic.filter(r=>{
-   const d=normDate(r.TANGGAL||r.DATE)||snapDate,b=clean(r.BLOKCODE),c=clean(r.JOBCODE),w=clean(r.EMPNO||r.EMPCODE||r.NAMA||r.NIK||r.EMPLOYEE),md=clean(r.MANDORCODE),ha=num(r.P4);
+   const d=monthlyNormDate(r.TANGGAL||r.DATE,snapDate),b=clean(r.BLOKCODE),c=clean(r.JOBCODE),w=clean(r.EMPNO||r.EMPCODE||r.NAMA||r.NIK||r.EMPLOYEE),md=clean(r.MANDORCODE),ha=num(r.P4);
    if(d<bounds.start||d>bounds.end||!b||!c||ha<=0)return false;
    const sig=[d,afd,b,c,w,md,ha].join('|');if(seenSicRows.has(sig))return false;seenSicRows.add(sig);return true;
   });
   const matsPeriodRows=mats.filter(r=>{
-   const d=normDate(r.TANGGAL||r.DATE)||snapDate;
+   const d=monthlyNormDate(r.TANGGAL||r.DATE,snapDate);
    if(d<bounds.start||d>bounds.end)return false;
    const sig=[d,afd,clean(r.JOBCODE),clean(r.MANDORCODE),...Array.from({length:6},(_,i)=>[clean(r['MAT'+(i+1)]||r['MATERIALCODE'+(i+1)]),num(r['QTYMAT'+(i+1)]||r['QTY'+(i+1)])].join(':'))].join('|');
    if(seenMaterialRows.has(sig))return false;seenMaterialRows.add(sig);return true;
@@ -639,7 +655,7 @@ async function monthlyHistoricalRows(bounds){
   // Unique worker × actual transaction date = 1 HK, allocated by that day's P4 share.
   const workerDay=new Map();
   sicPeriodRows.forEach(r=>{
-   const b=clean(r.BLOKCODE),w=clean(r.EMPNO||r.EMPCODE||r.NAMA||r.NIK||r.EMPLOYEE),d=normDate(r.TANGGAL||r.DATE)||snapDate;
+   const b=clean(r.BLOKCODE),w=clean(r.EMPNO||r.EMPCODE||r.NAMA||r.NIK||r.EMPLOYEE),d=monthlyNormDate(r.TANGGAL||r.DATE,snapDate);
    if(!b||!w)return;const wk=monthlyWorkerKey(r,d);if(!wk)return;
    if(!workerDay.has(wk))workerDay.set(wk,[]);workerDay.get(wk).push(r);
   });
@@ -651,9 +667,9 @@ async function monthlyHistoricalRows(bounds){
   }
   // Area and material allocation are also filtered and matched by actual transaction date.
   sicPeriodRows.forEach(r=>{const b=clean(r.BLOKCODE),p4=num(r.P4);if(!b||p4<=0)return;const x=ensureBlock(b);x.ha+=p4;});
-  const sicKey={};sicPeriodRows.forEach(r=>{const d=normDate(r.TANGGAL||r.DATE)||snapDate,k=[clean(r.JOBCODE),clean(r.MANDORCODE),d].join('|');(sicKey[k]??=[]).push(r)});
+  const sicKey={};sicPeriodRows.forEach(r=>{const d=monthlyNormDate(r.TANGGAL||r.DATE,snapDate),k=[clean(r.JOBCODE),clean(r.MANDORCODE),d].join('|');(sicKey[k]??=[]).push(r)});
   matsPeriodRows.forEach(r=>{
-   const c=clean(r.JOBCODE),mandor=clean(r.MANDORCODE),d=normDate(r.TANGGAL||r.DATE)||snapDate,rk=[c,mandor,d].join('|');
+   const c=clean(r.JOBCODE),mandor=clean(r.MANDORCODE),d=monthlyNormDate(r.TANGGAL||r.DATE,snapDate),rk=[c,mandor,d].join('|');
    const sicRows=sicKey[rk]||[];const p4={};sicRows.forEach(x=>{const b=clean(x.BLOKCODE),v=num(x.P4);if(b&&v>0)p4[b]=(p4[b]||0)+v});
    const blocks=Object.keys(p4),tot=blocks.reduce((a,b)=>a+p4[b],0);if(!blocks.length||!tot)return;
    for(let i=1;i<=6;i++){
